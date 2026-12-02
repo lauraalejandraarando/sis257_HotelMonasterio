@@ -246,15 +246,29 @@
               />
             </div>
 
+            <!-- Modificado por Brayan: selector de nacionalidad -->
             <div class="form-group">
               <label>Nacionalidad <span>*</span></label>
-              <input
-                v-model.trim="formulario.nacionalidad"
-                type="text"
-                maxlength="60"
-                placeholder="Ej. Boliviana"
-                required
-              />
+              <select v-model="formulario.nacionalidad" required>
+                <option value="" disabled>Selecciona una nacionalidad</option>
+                <option value="Boliviana">Boliviana</option>
+                <option value="Argentina">Argentina</option>
+                <option value="Brasileña">Brasileña</option>
+                <option value="Chilena">Chilena</option>
+                <option value="Peruana">Peruana</option>
+                <option value="Paraguaya">Paraguaya</option>
+                <option value="Uruguaya">Uruguaya</option>
+                <option value="Colombiana">Colombiana</option>
+                <option value="Venezolana">Venezolana</option>
+                <option value="Ecuatoriana">Ecuatoriana</option>
+                <option value="Mexicana">Mexicana</option>
+                <option value="Estadounidense">Estadounidense</option>
+                <option value="Española">Española</option>
+                <option value="Francesa">Francesa</option>
+                <option value="Alemana">Alemana</option>
+                <option value="Italiana">Italiana</option>
+                <option value="Otra">Otra</option>
+              </select>
             </div>
 
             <div class="form-group">
