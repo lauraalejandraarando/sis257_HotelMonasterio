@@ -1,13 +1,17 @@
 
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  ConflictException,
+} from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { Repository } from 'typeorm';
+import { Repository, QueryFailedError } from 'typeorm';
 
 import { Huesped } from '../entities/huesped.entity';
 import { CreateHuespedDto } from './dto/create-huesped.dto';
 import { UpdateHuespedDto } from './dto/update-huesped.dto';
 
-// Modificado por Brayan
+// Modificado por Brayan: validación de documentos duplicados.
 @Injectable()
 export class HuespedesService {
   constructor(
@@ -25,30 +29,95 @@ export class HuespedesService {
     const huesped = await this.huespedRepository.findOneBy({ id });
 
     if (!huesped) {
-      throw new NotFoundException('Huesped no encontrado');
+      throw new NotFoundException('Huésped no encontrado');
     }
 
     return huesped;
   }
 
-  create(data: CreateHuespedDto) {
-    const huesped = this.huespedRepository.create(data);
-    return this.huespedRepository.save(huesped);
+  async create(data: CreateHuespedDto) {
+    const numeroDocumento = data.numeroDocumento.trim();
+
+    const existente = await this.huespedRepository.findOneBy({
+      numeroDocumento,
+    });
+
+    if (existente) {
+      throw new ConflictException(
+        'Ya existe un huésped registrado con ese número de documento.',
+      );
+    }
+
+    const huesped = this.huespedRepository.create({
+      ...data,
+      numeroDocumento,
+    });
+
+    try {
+      return await this.huespedRepository.save(huesped);
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error as any).driverError?.code === '23505'
+      ) {
+        throw new ConflictException(
+          'Ya existe un huésped registrado con ese número de documento.',
+        );
+      }
+
+      throw error;
+    }
   }
 
   async update(id: number, data: UpdateHuespedDto) {
     const huesped = await this.findOne(id);
-    Object.assign(huesped, data);
-    return this.huespedRepository.save(huesped);
+
+    if (data.numeroDocumento !== undefined) {
+      const numeroDocumento = data.numeroDocumento.trim();
+
+      const existente = await this.huespedRepository.findOneBy({
+        numeroDocumento,
+      });
+
+      if (existente && existente.id !== id) {
+        throw new ConflictException(
+          'Otro huésped ya tiene registrado ese número de documento.',
+        );
+      }
+
+      huesped.numeroDocumento = numeroDocumento;
+    }
+
+    Object.assign(huesped, {
+      ...data,
+      ...(data.numeroDocumento !== undefined
+        ? { numeroDocumento: data.numeroDocumento.trim() }
+        : {}),
+    });
+
+    try {
+      return await this.huespedRepository.save(huesped);
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error as any).driverError?.code === '23505'
+      ) {
+        throw new ConflictException(
+          'Ya existe un huésped registrado con ese número de documento.',
+        );
+      }
+
+      throw error;
+    }
   }
 
-  // Modificado por Brayan
+  // Modificado por Brayan: desactivación lógica para conservar el historial.
   async remove(id: number) {
     const huesped = await this.findOne(id);
 
     huesped.estado = false;
     await this.huespedRepository.save(huesped);
 
-    return { mensaje: 'Huesped desactivado correctamente' };
+    return { mensaje: 'Huésped desactivado correctamente' };
   }
 }
