@@ -220,6 +220,10 @@
                   <small v-if="pago.referencia">Ref: {{ pago.referencia }}</small>
                 </div>
                 <strong class="payment-amount">{{ moneda(pago.monto) }}</strong>
+                <button class="btn-receipt" @click="imprimirComprobante(pago)">
+                  <Receipt :size="14" />
+                  Imprimir
+                </button>
               </article>
             </div>
           </div>
@@ -246,7 +250,7 @@
 
               <label>
                 Método de pago *
-                <select v-model="form.metodoPago">
+                <select v-model="form.metodoPago" @change="prepararTransferencia">
                   <option value="efectivo">Efectivo</option>
                   <option value="transferencia">Transferencia</option>
                   <option value="tarjeta">Tarjeta</option>
@@ -270,6 +274,19 @@
                 Observaciones
                 <textarea v-model="form.observaciones" placeholder="Detalles adicionales..." rows="2"></textarea>
               </label>
+            </div>
+
+            <div v-if="form.metodoPago === 'transferencia'" class="qr-panel">
+              <div>
+                <strong>QR de referencia de demostración</strong>
+                <p>Este código identifica el registro, no realiza un cobro bancario.</p>
+                <span>{{ form.referencia }}</span>
+              </div>
+              <img
+                v-if="urlQrTransferencia"
+                :src="urlQrTransferencia"
+                alt="QR de referencia de transferencia"
+              />
             </div>
 
             <p class="demo-note">
@@ -503,6 +520,85 @@ function cerrarCuenta() {
   error.value = ''
 }
 
+function prepararTransferencia() {
+  if (form.value.metodoPago === 'transferencia' && !form.value.referencia.trim()) {
+    form.value.referencia = `TRF-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`
+  }
+}
+
+const urlQrTransferencia = computed(() => {
+  if (form.value.metodoPago !== 'transferencia' || !form.value.referencia) return ''
+
+  const datos = `HOTEL MONASTERIO | REFERENCIA: ${form.value.referencia} | MONTO: ${form.value.monto || 0} Bs`
+  return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(datos)}`
+})
+
+function escaparHtml(valor) {
+  return String(valor ?? '').replace(/[&<>"']/g, caracter => ({
+    '&': '&amp;',
+    '<': '&lt;',
+    '>': '&gt;',
+    '"': '&quot;',
+    "'": '&#39;'
+  })[caracter])
+}
+
+function imprimirComprobante(pago) {
+  const ventana = window.open('', '_blank', 'width=800,height=700')
+
+  if (!ventana) {
+    error.value = 'Permite las ventanas emergentes para imprimir el comprobante.'
+    return
+  }
+
+  const reserva = reservaSeleccionada.value
+  const huesped = nombreHuesped(reserva)
+  const numero = `COMP-${String(pago.id).padStart(6, '0')}`
+  const codigo = reserva?.codigoReserva || `#${reserva?.id || ''}`
+
+  ventana.document.write(`
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+      <meta charset="UTF-8">
+      <title>Comprobante ${numero}</title>
+      <style>
+        body { font-family: Arial, sans-serif; color: #17232d; padding: 35px; }
+        .comprobante { max-width: 650px; margin: auto; border: 1px solid #ddd; padding: 30px; }
+        h1 { margin-bottom: 5px; }
+        .subtitulo { color: #777; font-size: 13px; }
+        .linea { border-top: 1px solid #ddd; margin: 22px 0; }
+        .dato { display: flex; justify-content: space-between; gap: 15px; padding: 9px 0; }
+        .dato span { color: #666; }
+        .total { font-size: 22px; font-weight: bold; }
+        .aviso { margin-top: 25px; font-size: 11px; color: #777; text-align: center; }
+        @media print { body { padding: 0; } .comprobante { border: 0; } }
+      </style>
+    </head>
+    <body>
+      <div class="comprobante">
+        <h1>HOTEL MONASTERIO</h1>
+        <div class="subtitulo">COMPROBANTE INTERNO DE PAGO</div>
+        <div class="linea"></div>
+        <div class="dato"><span>Número</span><strong>${escaparHtml(numero)}</strong></div>
+        <div class="dato"><span>Fecha</span><strong>${escaparHtml(formatoFechaHora(pago.fechaPago))}</strong></div>
+        <div class="dato"><span>Huésped</span><strong>${escaparHtml(huesped)}</strong></div>
+        <div class="dato"><span>Reserva</span><strong>${escaparHtml(codigo)}</strong></div>
+        <div class="dato"><span>Concepto</span><strong>${escaparHtml(textoTipoPago(pago.tipoPago))}</strong></div>
+        <div class="dato"><span>Método</span><strong>${escaparHtml(pago.metodoPago)}</strong></div>
+        <div class="dato"><span>Referencia</span><strong>${escaparHtml(pago.referencia || 'Sin referencia')}</strong></div>
+        <div class="linea"></div>
+        <div class="dato total"><span>Total recibido</span><strong>${escaparHtml(moneda(pago.monto))}</strong></div>
+        <div class="aviso">Comprobante interno. No constituye una factura fiscal autorizada por el SIN.</div>
+      </div>
+      <script>window.onload = () => window.print();<\/script>
+    </body>
+    </html>
+  `)
+
+  ventana.document.close()
+}
+
 async function registrarPago() {
   if (!form.value.monto || Number(form.value.monto) <= 0) {
     error.value = 'Ingresa un monto válido mayor a cero.'
@@ -519,6 +615,10 @@ async function registrarPago() {
   )
 
   if (!confirmado) return
+
+  if (form.value.metodoPago === 'transferencia' && !form.value.referencia.trim()) {
+    prepararTransferencia()
+  }
 
   guardandoPago.value = true
   error.value = ''
@@ -996,6 +1096,37 @@ td small {
   font-size: 12px;
   margin-top: 20px;
 }
+.qr-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin-top: 15px;
+  padding: 15px;
+  border: 1px solid #e5e9e9;
+  border-radius: 10px;
+  background: #f8faf9;
+}
+.qr-panel strong { font-size: 13px; }
+.qr-panel p { color: #78838b; font-size: 11px; }
+.qr-panel span { font-size: 12px; font-weight: 700; }
+.qr-panel img { width: 125px; height: 125px; object-fit: contain; }
+.btn-receipt {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  border: 1px solid #dfe5e7;
+  background: white;
+  color: #071827;
+  border-radius: 7px;
+  padding: 7px 9px;
+  cursor: pointer;
+  font-size: 11px;
+}
+@media (max-width: 520px) {
+  .qr-panel { flex-direction: column; align-items: flex-start; }
+}
+
 @media (max-width: 800px) {
   .pagos-page { padding: 18px; }
   .stats { grid-template-columns: 1fr; }
