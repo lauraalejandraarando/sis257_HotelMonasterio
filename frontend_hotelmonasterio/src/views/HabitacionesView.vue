@@ -262,7 +262,7 @@ function limpiarMensajes() {
   error.value = ''
 }
 
-// Todas las solicitudes incluyen el token de autenticaciÃ³n.
+// Todas las solicitudes incluyen el token de autenticación.
 async function solicitud(url, opciones = {}) {
   const respuesta = await fetch(`${API}${url}`, {
     ...opciones,
@@ -292,7 +292,7 @@ async function solicitud(url, opciones = {}) {
       : datos?.message || datos?.error
 
     throw new Error(
-      detalle || 'OcurriÃ³ un error en la solicitud.'
+      detalle || 'Ocurrió un error en la solicitud.'
     )
   }
 
@@ -319,7 +319,7 @@ async function cargarDatos() {
   } catch (e) {
     console.error('Error al cargar habitaciones:', e)
     error.value = e.message ||
-      'No se pudieron cargar los datos. Comprueba que el backend estÃ© funcionando.'
+      'No se pudieron cargar los datos. Comprueba que el backend esté funcionando.'
   } finally {
     cargando.value = false
   }
@@ -366,17 +366,17 @@ async function guardarHabitacion() {
   const piso = Number(pisoTexto)
 
   if (!numero) {
-    error.value = 'Debes ingresar el nÃºmero de habitaciÃ³n.'
+    error.value = 'Debes ingresar el número de habitación.'
     return
   }
 
   if (!pisoTexto || !Number.isInteger(piso) || piso < 0) {
-    error.value = 'El piso debe ser un nÃºmero entero igual o mayor a cero.'
+    error.value = 'El piso debe ser un número entero igual o mayor a cero.'
     return
   }
 
   if (!formulario.value.tipoHabitacionId) {
-    error.value = 'Debes seleccionar un tipo de habitaciÃ³n.'
+    error.value = 'Debes seleccionar un tipo de habitación.'
     return
   }
 
@@ -391,7 +391,7 @@ async function guardarHabitacion() {
   )
 
   if (numeroDuplicado) {
-    error.value = 'Ya existe una habitaciÃ³n con ese nÃºmero.'
+    error.value = 'Ya existe una habitación con ese número.'
     return
   }
 
@@ -425,18 +425,18 @@ async function guardarHabitacion() {
     await cargarDatos()
 
     mensaje.value = estabaEditando
-      ? 'HabitaciÃ³n actualizada correctamente.'
-      : 'HabitaciÃ³n registrada correctamente.'
+      ? 'Habitación actualizada correctamente.'
+      : 'Habitación registrada correctamente.'
   } catch (e) {
-    console.error('Error al guardar habitaciÃ³n:', e)
-    error.value = e.message || 'No se pudo guardar la habitaciÃ³n.'
+    console.error('Error al guardar habitación:', e)
+    error.value = e.message || 'No se pudo guardar la habitación.'
   } finally {
     guardando.value = false
   }
 }
 async function eliminarHabitacion(habitacion) {
   const confirmar = window.confirm(
-    `Â¿EstÃ¡s seguro de eliminar la habitaciÃ³n ${habitacion.numero}?`
+    `¿Estás seguro de eliminar la habitación ${habitacion.numero}?`
   )
 
   if (!confirmar) return
@@ -449,10 +449,10 @@ async function eliminarHabitacion(habitacion) {
     })
 
     await cargarDatos()
-    mensaje.value = 'HabitaciÃ³n eliminada correctamente.'
+    mensaje.value = 'Habitación eliminada correctamente.'
   } catch (e) {
-    console.error('Error al eliminar habitaciÃ³n:', e)
-    error.value = e.message || 'No se pudo eliminar la habitaciÃ³n.'
+    console.error('Error al eliminar habitación:', e)
+    error.value = e.message || 'No se pudo eliminar la habitación.'
   }
 }
 
@@ -485,9 +485,9 @@ onMounted(cargarDatos)
       </div>
 
       <div class="heading-text">
-        <span class="eyebrow">HOTEL MONASTERIO Â· SUCRE</span>
+        <span class="eyebrow">HOTEL MONASTERIO · SUCRE</span>
         <h1>Habitaciones</h1>
-        <p>AdministraciÃ³n y control de las habitaciones del hotel.</p>
+        <p>Administración y control de las habitaciones del hotel.</p>
       </div>
 
       <div class="heading-actions">
@@ -547,10 +547,10 @@ onMounted(cargarDatos)
           <AlertCircle v-else :size="25" />
         </div>
         <div class="toast-content">
-          <strong>{{ error ? 'No se pudo completar' : 'Â¡OperaciÃ³n exitosa!' }}</strong>
+          <strong>{{ error ? 'No se pudo completar' : '¡Operación exitosa!' }}</strong>
           <span>{{ error || mensaje }}</span>
         </div>
-        <button type="button" class="toast-close" aria-label="Cerrar notificaciÃ³n" @click="limpiarMensajes">Ã—</button>
+        <button type="button" class="toast-close" aria-label="Cerrar notificación" @click="limpiarMensajes">×</button>
       </div>
     </Transition>
 
@@ -578,7 +578,7 @@ onMounted(cargarDatos)
           <input
             v-model="busqueda"
             type="text"
-            placeholder="Buscar por nÃºmero, piso o tipo..."
+            placeholder="Buscar por número, piso o tipo..."
           />
         </div>
 
@@ -600,11 +600,11 @@ onMounted(cargarDatos)
         <BedDouble :size="34" />
         <h3>No hay habitaciones para mostrar</h3>
         <p>
-          Registra una habitaciÃ³n o modifica los filtros de bÃºsqueda.
+          Registra una habitación o modifica los filtros de búsqueda.
         </p>
         <button class="btn-primary small" @click="abrirNuevo">
           <Plus :size="16" />
-          Registrar habitaciÃ³n
+          Registrar habitación
         </button>
       </div>
 
@@ -612,9 +612,9 @@ onMounted(cargarDatos)
         <table>
           <thead>
             <tr>
-              <th>NÃšMERO</th>
+              <th>NÚMERO</th>
               <th>PISO</th>
-              <th>TIPO DE HABITACIÃ“N</th>
+              <th>TIPO DE HABITACIÓN</th>
               <th>CAPACIDAD</th>
               <th>PRECIO / NOCHE</th>
               <th>ESTADO</th>
@@ -637,8 +637,8 @@ onMounted(cargarDatos)
               </td>
 
               <td>
-                {{ habitacion.tipoHabitacion?.capacidad || 'â€”' }}
-                {{ habitacion.tipoHabitacion?.capacidad === 1 ? 'huÃ©sped' : 'huÃ©spedes' }}
+                {{ habitacion.tipoHabitacion?.capacidad || '—' }}
+                {{ habitacion.tipoHabitacion?.capacidad === 1 ? 'huésped' : 'huéspedes' }}
               </td>
 
               <td class="price">
@@ -658,7 +658,7 @@ onMounted(cargarDatos)
                 <div class="actions">
                   <button
                     class="action-button edit"
-                    title="Editar habitaciÃ³n"
+                    title="Editar habitación"
                     @click="abrirEdicion(habitacion)"
                   >
                     <Pencil :size="16" />
@@ -666,7 +666,7 @@ onMounted(cargarDatos)
 
                   <button
                     class="action-button delete"
-                    title="Eliminar habitaciÃ³n"
+                    title="Eliminar habitación"
                     @click="eliminarHabitacion(habitacion)"
                   >
                     <Trash2 :size="16" />
@@ -690,9 +690,9 @@ onMounted(cargarDatos)
         <div class="modal-header">
           <div>
             <span class="eyebrow">HOTEL MONASTERIO</span>
-            <h2>{{ editando ? 'Editar habitaciÃ³n' : 'Registrar habitaciÃ³n' }}</h2>
+            <h2>{{ editando ? 'Editar habitación' : 'Registrar habitación' }}</h2>
             <p>
-              {{ editando ? 'Modifica la informaciÃ³n de la habitaciÃ³n.' : 'Completa los datos para registrar una nueva habitaciÃ³n.' }}
+              {{ editando ? 'Modifica la información de la habitación.' : 'Completa los datos para registrar una nueva habitación.' }}
             </p>
           </div>
 
@@ -707,7 +707,7 @@ onMounted(cargarDatos)
 
           <div class="form-grid">
             <div class="form-field">
-              <label>NÃºmero de habitaciÃ³n *</label>
+              <label>Número de habitación *</label>
               <input
                 v-model="formulario.numero"
                 type="text"
@@ -728,23 +728,23 @@ onMounted(cargarDatos)
             </div>
 
             <div class="form-field full">
-              <label>Tipo de habitaciÃ³n *</label>
+              <label>Tipo de habitación *</label>
               <select
                 v-model="formulario.tipoHabitacionId"
                 required
               >
-                <option value="" disabled>Selecciona un tipo de habitaciÃ³n</option>
+                <option value="" disabled>Selecciona un tipo de habitación</option>
                 <option
                   v-for="tipo in tiposActivos"
                   :key="tipo.id"
                   :value="tipo.id"
                 >
-                  {{ tipo.nombre }} Â· {{ tipo.capacidad }} huÃ©sped(es) Â· Bs {{ formatoPrecio(tipo.precioNoche) }}
+                  {{ tipo.nombre }} · {{ tipo.capacidad }} huésped(es) · Bs {{ formatoPrecio(tipo.precioNoche) }}
                 </option>
               </select>
 
               <span v-if="tiposActivos.length === 0" class="field-help">
-                No hay tipos de habitaciÃ³n activos registrados.
+                No hay tipos de habitación activos registrados.
               </span>
             </div>
 
@@ -762,7 +762,7 @@ onMounted(cargarDatos)
               <textarea
                 v-model="formulario.observaciones"
                 rows="3"
-                placeholder="InformaciÃ³n adicional de la habitaciÃ³n..."
+                placeholder="Información adicional de la habitación..."
               ></textarea>
             </div>
           </div>
@@ -783,7 +783,7 @@ onMounted(cargarDatos)
               :disabled="guardando || tiposActivos.length === 0"
             >
               <Save :size="17" />
-              {{ guardando ? 'Guardando...' : editando ? 'Guardar cambios' : 'Registrar habitaciÃ³n' }}
+              {{ guardando ? 'Guardando...' : editando ? 'Guardar cambios' : 'Registrar habitación' }}
             </button>
           </div>
 
