@@ -173,11 +173,21 @@ function cerrarModal() {
   habitacionId.value = null
 }
 
+// MODIFICADO POR BRAYAN: Validaciones y control del estado inicial.
 async function guardarHabitacion() {
   limpiarMensajes()
 
-  if (!formulario.value.numero.trim()) {
+  const numero = String(formulario.value.numero || '').trim()
+  const pisoTexto = String(formulario.value.piso ?? '').trim()
+  const piso = Number(pisoTexto)
+
+  if (!numero) {
     error.value = 'Debes ingresar el número de habitación.'
+    return
+  }
+
+  if (!pisoTexto || !Number.isInteger(piso) || piso < 0) {
+    error.value = 'El piso debe ser un número entero igual o mayor a cero.'
     return
   }
 
@@ -186,18 +196,31 @@ async function guardarHabitacion() {
     return
   }
 
-  guardando.value = true
-
   const estabaEditando = editando.value
   const idActual = habitacionId.value
 
+  const numeroDuplicado = habitaciones.value.some(habitacion =>
+    String(habitacion.numero).trim().toLowerCase() === numero.toLowerCase() &&
+    Number(habitacion.id) !== Number(idActual)
+  )
+
+  if (numeroDuplicado) {
+    error.value = 'Ya existe una habitación con ese número.'
+    return
+  }
+
   const datos = {
-    numero: formulario.value.numero.trim(),
-    piso: Number(formulario.value.piso),
-    estado: formulario.value.estado,
+    numero,
+    piso,
     observaciones: formulario.value.observaciones.trim() || null,
     tipoHabitacionId: Number(formulario.value.tipoHabitacionId)
   }
+
+  if (estabaEditando) {
+    datos.estado = formulario.value.estado
+  }
+
+  guardando.value = true
 
   try {
     if (estabaEditando) {
@@ -225,7 +248,6 @@ async function guardarHabitacion() {
     guardando.value = false
   }
 }
-
 async function eliminarHabitacion(habitacion) {
   const confirmar = window.confirm(
     `¿Estás seguro de eliminar la habitación ${habitacion.numero}?`
@@ -532,7 +554,7 @@ onMounted(cargarDatos)
               </span>
             </div>
 
-            <div class="form-field">
+            <div v-if="editando" class="form-field">
               <label>Estado *</label>
               <select v-model="formulario.estado" required>
                 <option value="disponible">Disponible</option>
