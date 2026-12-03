@@ -538,9 +538,23 @@ onMounted(cargarTipos)
 
         <form @submit.prevent="guardarTipo">
 
-          <!-- MODIFICADO POR BRAYAN: Selección visual de categorías con fotografías. -->
+          <!-- MODIFICADO POR BRAYAN: Nombre personalizado y sugerencias opcionales. -->
           <div class="form-field full">
-            <label>Selecciona el tipo de habitación *</label>
+            <label for="nombreTipo">Nombre del tipo de habitación *</label>
+
+            <input
+              id="nombreTipo"
+              v-model.trim="formulario.nombre"
+              type="text"
+              maxlength="100"
+              placeholder="Ej. Familiar, Presidencial, Ejecutiva..."
+              autocomplete="off"
+              required
+            />
+
+            <small class="selection-help">
+              Escribe un nombre personalizado o selecciona una sugerencia.
+            </small>
 
             <div class="room-options">
               <button
@@ -569,12 +583,7 @@ onMounted(cargarTipos)
                 />
               </button>
             </div>
-
-            <small class="selection-help">
-              Selecciona una fotografía para elegir la categoría.
-            </small>
           </div>
-
           <div class="form-grid">
 
             <div class="form-field">
