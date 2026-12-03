@@ -1,4 +1,3 @@
-
 import {
   Entity,
   PrimaryGeneratedColumn,
@@ -7,16 +6,22 @@ import {
   JoinColumn,
   CreateDateColumn,
   UpdateDateColumn,
+  Index,
 } from 'typeorm';
 
 import { TipoHabitacion } from './tipo-habitacion.entity';
 
+// MODIFICADO POR BRAYAN: Permitir reutilizar números de habitaciones inactivas.
+@Index('UQ_habitaciones_numero_activas', ['numero'], {
+  unique: true,
+  where: `"estado" <> 'inactiva'`,
+})
 @Entity('habitaciones')
 export class Habitacion {
   @PrimaryGeneratedColumn()
   id: number;
 
-  @Column({ length: 20, unique: true })
+  @Column({ length: 20 })
   numero: string;
 
   @Column({ type: 'int' })

@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
   ConflictException,
+  BadRequestException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository, QueryFailedError } from 'typeorm';
@@ -11,7 +12,7 @@ import { Huesped } from '../entities/huesped.entity';
 import { CreateHuespedDto } from './dto/create-huesped.dto';
 import { UpdateHuespedDto } from './dto/update-huesped.dto';
 
-// Modificado por Brayan: validación de documentos duplicados.
+// MODIFICADO POR BRAYAN: validaciones y mensajes claros para huéspedes.
 @Injectable()
 export class HuespedesService {
   constructor(
@@ -29,14 +30,20 @@ export class HuespedesService {
     const huesped = await this.huespedRepository.findOneBy({ id });
 
     if (!huesped) {
-      throw new NotFoundException('Huésped no encontrado');
+      throw new NotFoundException('No se encontró el huésped solicitado.');
     }
 
     return huesped;
   }
 
   async create(data: CreateHuespedDto) {
-    const numeroDocumento = data.numeroDocumento.trim();
+    const numeroDocumento = data.numeroDocumento?.trim();
+
+    if (!numeroDocumento) {
+      throw new BadRequestException(
+        'El número de documento es obligatorio.',
+      );
+    }
 
     const existente = await this.huespedRepository.findOneBy({
       numeroDocumento,
@@ -73,7 +80,13 @@ export class HuespedesService {
     const huesped = await this.findOne(id);
 
     if (data.numeroDocumento !== undefined) {
-      const numeroDocumento = data.numeroDocumento.trim();
+      const numeroDocumento = data.numeroDocumento?.trim();
+
+      if (!numeroDocumento) {
+        throw new BadRequestException(
+          'El número de documento no puede estar vacío.',
+        );
+      }
 
       const existente = await this.huespedRepository.findOneBy({
         numeroDocumento,
@@ -111,13 +124,13 @@ export class HuespedesService {
     }
   }
 
-  // Modificado por Brayan: desactivación lógica para conservar el historial.
+  // MODIFICADO POR BRAYAN: desactivación lógica para conservar el historial.
   async remove(id: number) {
     const huesped = await this.findOne(id);
 
     huesped.estado = false;
     await this.huespedRepository.save(huesped);
 
-    return { mensaje: 'Huésped desactivado correctamente' };
+    return { mensaje: 'Huésped desactivado correctamente.' };
   }
 }

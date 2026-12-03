@@ -54,7 +54,11 @@ export class HabitacionesService {
       );
     }
 
-    const existente = await this.habitacionRepository.findOneBy({ numero });
+    const existente = await this.habitacionRepository
+      .createQueryBuilder('habitacion')
+      .where('habitacion.numero = :numero', { numero })
+      .andWhere("habitacion.estado <> 'inactiva'")
+      .getOne();
 
     if (existente && existente.id !== idActual) {
       throw new ConflictException(
@@ -146,7 +150,12 @@ export class HabitacionesService {
     }
 
     if (data.estado !== undefined) {
-      const estadosPermitidos = ['disponible', 'ocupada', 'reservada'];
+      const estadosPermitidos = [
+        'disponible',
+        'ocupada',
+        'reservada',
+        'inactiva',
+      ];
 
       if (!estadosPermitidos.includes(data.estado)) {
         throw new BadRequestException(
@@ -174,12 +183,59 @@ export class HabitacionesService {
     }
   }
 
+  // MODIFICADO POR BRAYAN: Desactivar habitaciones activas y eliminar definitivamente las inactivas sin historial.
   async remove(id: number) {
     const habitacion = await this.findOne(id);
+
+    // Si está activa, primero se desactiva.
+    if (habitacion.estado !== 'inactiva') {
+      habitacion.estado = 'inactiva';
+      await this.habitacionRepository.save(habitacion);
+
+      return {
+        mensaje: `La habitación ${habitacion.numero} fue desactivada correctamente. Ahora puedes eliminarla definitivamente desde el filtro de inactivas.`,
+      };
+    }
+
+    // Comprobar si existen registros relacionados.
+    const relaciones = await this.habitacionRepository.manager.query(
+      `
+        SELECT
+          EXISTS (
+            SELECT 1 FROM detalles_reserva
+            WHERE habitacion_id = $1
+          ) AS tiene_reservas,
+          EXISTS (
+            SELECT 1 FROM incidentes
+            WHERE habitacion_id = $1
+          ) AS tiene_incidentes,
+          EXISTS (
+            SELECT 1 FROM solicitudes_mantenimiento
+            WHERE habitacion_id = $1
+          ) AS tiene_mantenimiento,
+          EXISTS (
+            SELECT 1 FROM tareas_limpieza
+            WHERE habitacion_id = $1
+          ) AS tiene_limpieza
+      `,
+      [id],
+    );
+
+    const tieneRelaciones = Object.values(relaciones[0]).some(
+      (valor) => valor === true || valor === 'true',
+    );
+
+    if (tieneRelaciones) {
+      throw new ConflictException(
+        `No se puede eliminar definitivamente la habitación ${habitacion.numero} porque tiene historial de reservas, mantenimiento, incidentes o limpieza.`,
+      );
+    }
+
+    // Eliminar definitivamente si no tiene historial.
     await this.habitacionRepository.remove(habitacion);
 
     return {
-      mensaje: 'Habitación eliminada correctamente.',
+      mensaje: `La habitación ${habitacion.numero} fue eliminada definitivamente.`,
     };
   }
 }

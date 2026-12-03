@@ -254,6 +254,7 @@
                   <option value="efectivo">Efectivo</option>
                   <option value="transferencia">Transferencia</option>
                   <option value="tarjeta">Tarjeta</option>
+                  <option value="qr">QR (demostración)</option>
                 </select>
               </label>
 
@@ -276,16 +277,16 @@
               </label>
             </div>
 
-            <div v-if="form.metodoPago === 'transferencia'" class="qr-panel">
+            <div v-if="form.metodoPago === 'qr'" class="qr-panel">
               <div>
-                <strong>QR de referencia de demostración</strong>
-                <p>Este código identifica el registro, no realiza un cobro bancario.</p>
+                <strong>QR aleatorio de demostración</strong>
+                <p>Este código es único para esta operación. No realiza cobros bancarios reales.</p>
                 <span>{{ form.referencia }}</span>
               </div>
               <img
                 v-if="urlQrTransferencia"
                 :src="urlQrTransferencia"
-                alt="QR de referencia de transferencia"
+                alt="QR aleatorio de demostración"
               />
             </div>
 
@@ -334,7 +335,7 @@ import {
   Info
 } from 'lucide-vue-next'
 
-const API = 'http://localhost:3000'
+const API = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 const hotelStore = useHotelStore()
 
 const reservas = ref([])
@@ -521,15 +522,22 @@ function cerrarCuenta() {
 }
 
 function prepararTransferencia() {
-  if (form.value.metodoPago === 'transferencia' && !form.value.referencia.trim()) {
-    form.value.referencia = `TRF-${Date.now()}-${Math.floor(Math.random() * 900 + 100)}`
+  // MODIFICADO POR BRAYAN: referencia aleatoria para QR y transferencia.
+  if (
+    ['transferencia', 'qr'].includes(form.value.metodoPago) &&
+    !form.value.referencia.trim()
+  ) {
+    const aleatorio = Math.random().toString(36).substring(2, 8).toUpperCase()
+    form.value.referencia = `TRF-${Date.now()}-${aleatorio}`
   }
 }
 
 const urlQrTransferencia = computed(() => {
-  if (form.value.metodoPago !== 'transferencia' || !form.value.referencia) return ''
+  // MODIFICADO POR BRAYAN: QR único para cada referencia.
+  if (form.value.metodoPago !== 'qr' || !form.value.referencia) return ''
 
   const datos = `HOTEL MONASTERIO | REFERENCIA: ${form.value.referencia} | MONTO: ${form.value.monto || 0} Bs`
+
   return `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(datos)}`
 })
 
@@ -616,7 +624,11 @@ async function registrarPago() {
 
   if (!confirmado) return
 
-  if (form.value.metodoPago === 'transferencia' && !form.value.referencia.trim()) {
+    // MODIFICADO POR BRAYAN: prepara referencia para transferencia o QR.
+  if (
+    ['transferencia', 'qr'].includes(form.value.metodoPago) &&
+    !form.value.referencia.trim()
+  ) {
     prepararTransferencia()
   }
 

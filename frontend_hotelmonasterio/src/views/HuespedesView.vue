@@ -1,4 +1,5 @@
 
+
 <template>
   <main class="huespedes-page">
     <header class="page-header">
@@ -14,11 +15,36 @@
       </button>
     </header>
 
-    <div v-if="mensaje" class="alert-message" :class="tipoMensaje">
-      <CheckCircle v-if="tipoMensaje === 'success'" :size="18" />
-      <AlertCircle v-else :size="18" />
-      {{ mensaje }}
-    </div>
+    <Transition name="toast">
+      <div
+        v-if="mensaje"
+        class="toast-notification"
+        :class="tipoMensaje"
+        role="alert"
+        aria-live="assertive"
+      >
+        <div class="toast-icon">
+          <CheckCircle v-if="tipoMensaje === 'success'" :size="23" />
+          <AlertCircle v-else :size="23" />
+        </div>
+
+        <div class="toast-content">
+          <strong>
+            {{ tipoMensaje === 'success' ? '¡Operación exitosa!' : 'No se pudo completar' }}
+          </strong>
+          <span>{{ mensaje }}</span>
+        </div>
+
+        <button
+          type="button"
+          class="toast-close"
+          aria-label="Cerrar notificación"
+          @click="mensaje = ''"
+        >
+          ×
+        </button>
+      </div>
+    </Transition>
 
     <section class="stats-grid">
       <article class="stat-card">
@@ -122,7 +148,9 @@
 
               <td>
                 <span>{{ huesped.telefono || 'Sin teléfono' }}</span>
-                <small class="secondary-text">{{ huesped.correo || 'Sin correo' }}</small>
+                <small class="secondary-text">
+                  {{ huesped.correo || 'Sin correo' }}
+                </small>
               </td>
 
               <td>{{ huesped.nacionalidad }}</td>
@@ -201,6 +229,8 @@
           </button>
         </header>
 
+
+
         <form @submit.prevent="guardarHuesped">
           <div class="form-grid">
             <div class="form-group">
@@ -246,7 +276,7 @@
               />
             </div>
 
-            <!-- Modificado por Brayan: selector de nacionalidad -->
+            <!-- MODIFICADO POR BRAYAN: selector de nacionalidad -->
             <div class="form-group">
               <label>Nacionalidad <span>*</span></label>
               <select v-model="formulario.nacionalidad" required>
@@ -349,7 +379,7 @@ import {
 
 import { useHotelStore } from '../stores/hotelStore'
 
-const API = 'http://localhost:3000'
+const API = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 const hotelStore = useHotelStore()
 
 const huespedes = ref([])
@@ -410,18 +440,26 @@ const huespedesFiltrados = computed(() => {
   })
 })
 
-// Función central para realizar peticiones autenticadas.
+// MODIFICADO POR BRAYAN: peticiones autenticadas y mensajes claros.
 async function peticion(url, opciones = {}) {
-  const respuesta = await fetch(`${API}${url}`, {
-    ...opciones,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(hotelStore.token
-        ? { Authorization: `Bearer ${hotelStore.token}` }
-        : {}),
-      ...(opciones.headers || {})
-    }
-  })
+  let respuesta
+
+  try {
+    respuesta = await fetch(`${API}${url}`, {
+      ...opciones,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(hotelStore.token
+          ? { Authorization: `Bearer ${hotelStore.token}` }
+          : {}),
+        ...(opciones.headers || {})
+      }
+    })
+  } catch (error) {
+    throw new Error(
+      'No se pudo conectar con el servidor. Verifica que el backend esté funcionando.'
+    )
+  }
 
   const texto = await respuesta.text()
   let resultado = null
@@ -429,16 +467,38 @@ async function peticion(url, opciones = {}) {
   try {
     resultado = texto ? JSON.parse(texto) : null
   } catch {
-    resultado = texto
+    resultado = null
   }
 
   if (!respuesta.ok) {
-    const detalle = Array.isArray(resultado?.message)
+    const mensajeServidor = Array.isArray(resultado?.message)
       ? resultado.message.join(', ')
-      : resultado?.message || resultado?.error
+      : resultado?.message
+
+    let mensajeUsuario = mensajeServidor
+
+    if (respuesta.status === 400) {
+      mensajeUsuario =
+        'Verifica los datos ingresados. Hay campos incorrectos o incompletos.'
+    } else if (respuesta.status === 401) {
+      mensajeUsuario =
+        'Tu sesión ha expirado. Inicia sesión nuevamente.'
+    } else if (respuesta.status === 403) {
+      mensajeUsuario =
+        'No tienes permiso para realizar esta operación.'
+    } else if (respuesta.status === 404) {
+      mensajeUsuario =
+        'No se encontró el huésped solicitado.'
+    } else if (respuesta.status === 409) {
+      mensajeUsuario =
+        'Ya existe un huésped con ese número de documento.'
+    } else if (respuesta.status >= 500) {
+      mensajeUsuario =
+        'Ocurrió un problema en el servidor. Intenta nuevamente.'
+    }
 
     throw new Error(
-      detalle || `Error del servidor (${respuesta.status}).`
+      mensajeUsuario || 'No fue posible completar la operación.'
     )
   }
 
@@ -458,6 +518,7 @@ function mostrarMensaje(texto, tipo = 'success') {
   }, 4000)
 }
 
+// MODIFICADO POR BRAYAN: control de errores al cargar huéspedes.
 async function cargarHuespedes() {
   cargando.value = true
 
@@ -467,13 +528,17 @@ async function cargarHuespedes() {
     huespedes.value = Array.isArray(resultado)
       ? resultado
       : []
+
+    return true
   } catch (error) {
     console.error('Error al cargar huéspedes:', error)
 
     mostrarMensaje(
-      `No fue posible cargar los huéspedes: ${error.message}`,
+      error.message || 'No fue posible cargar los huéspedes.',
       'error'
     )
+
+    return false
   } finally {
     cargando.value = false
   }
@@ -487,6 +552,8 @@ function iniciales(huesped) {
 }
 
 function abrirNuevo() {
+  mensaje.value = ''
+  if (temporizadorMensaje) clearTimeout(temporizadorMensaje)
   modoEdicion.value = false
   huespedSeleccionado.value = null
   formulario.value = formularioInicial()
@@ -494,6 +561,8 @@ function abrirNuevo() {
 }
 
 function abrirEdicion(huesped) {
+  mensaje.value = ''
+  if (temporizadorMensaje) clearTimeout(temporizadorMensaje)
   modoEdicion.value = true
   huespedSeleccionado.value = huesped
 
@@ -513,44 +582,68 @@ function abrirEdicion(huesped) {
 
 function cerrarFormulario() {
   mostrarFormulario.value = false
+  mensaje.value = ''
+  if (temporizadorMensaje) clearTimeout(temporizadorMensaje)
   formulario.value = formularioInicial()
   huespedSeleccionado.value = null
 }
 
 function obtenerDatos() {
   const datos = {
-    nombres: formulario.value.nombres,
-    apellidos: formulario.value.apellidos,
+    nombres: formulario.value.nombres?.trim() || '',
+    apellidos: formulario.value.apellidos?.trim() || '',
     tipoDocumento: formulario.value.tipoDocumento,
-    numeroDocumento: formulario.value.numeroDocumento,
+    numeroDocumento: formulario.value.numeroDocumento?.trim() || '',
     nacionalidad: formulario.value.nacionalidad
   }
 
-  if (formulario.value.telefono) {
-    datos.telefono = formulario.value.telefono
+  if (formulario.value.telefono?.trim()) {
+    datos.telefono = formulario.value.telefono.trim()
   }
 
-  if (formulario.value.correo) {
-    datos.correo = formulario.value.correo
+  if (formulario.value.correo?.trim()) {
+    datos.correo = formulario.value.correo.trim()
   }
 
-  if (formulario.value.direccion) {
-    datos.direccion = formulario.value.direccion
+  if (formulario.value.direccion?.trim()) {
+    datos.direccion = formulario.value.direccion.trim()
   }
 
   return datos
 }
 
+// MODIFICADO POR BRAYAN: validación antes de registrar o actualizar.
 async function guardarHuesped() {
   if (guardando.value) return
 
-  guardando.value = true
+  const datos = obtenerDatos()
 
+  if (
+    !datos.nombres ||
+    !datos.apellidos ||
+    !datos.tipoDocumento ||
+    !datos.numeroDocumento ||
+    !datos.nacionalidad
+  ) {
+    mostrarMensaje(
+      'Completa todos los campos obligatorios antes de guardar.',
+      'error'
+    )
+    return
+  }
+
+  if (datos.correo && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(datos.correo)) {
+    mostrarMensaje(
+      'Ingresa un correo electrónico válido.',
+      'error'
+    )
+    return
+  }
+
+  guardando.value = true
   const estabaEditando = modoEdicion.value
 
   try {
-    const datos = obtenerDatos()
-
     const url = estabaEditando
       ? `/huespedes/${huespedSeleccionado.value.id}`
       : '/huespedes'
@@ -560,21 +653,25 @@ async function guardarHuesped() {
       body: JSON.stringify(datos)
     })
 
+    const cargaCorrecta = await cargarHuespedes()
+
     cerrarFormulario()
     modoEdicion.value = false
 
-    await cargarHuespedes()
-
     mostrarMensaje(
-      estabaEditando
-        ? 'Huésped actualizado correctamente.'
-        : 'Huésped registrado correctamente.'
+      cargaCorrecta
+        ? (estabaEditando
+            ? 'Huésped actualizado correctamente.'
+            : 'Huésped registrado correctamente.')
+        : (estabaEditando
+            ? 'Huésped actualizado, pero no se pudo actualizar la lista.'
+            : 'Huésped registrado, pero no se pudo actualizar la lista.')
     )
   } catch (error) {
     console.error('Error al guardar huésped:', error)
 
     mostrarMensaje(
-      error.message || 'Ocurrió un error al guardar.',
+      error.message || 'No fue posible guardar el huésped.',
       'error'
     )
   } finally {
@@ -586,7 +683,7 @@ async function cambiarEstado(huesped, nuevoEstado) {
   const accion = nuevoEstado ? 'reactivar' : 'desactivar'
 
   const confirmado = window.confirm(
-    `¿Estás segura de que deseas ${accion} a ${huesped.nombres} ${huesped.apellidos}?`
+    `¿Estás seguro de que deseas ${accion} a ${huesped.nombres} ${huesped.apellidos}?`
   )
 
   if (!confirmado) return
@@ -603,18 +700,20 @@ async function cambiarEstado(huesped, nuevoEstado) {
       })
     }
 
-    await cargarHuespedes()
+    const cargaCorrecta = await cargarHuespedes()
 
-    mostrarMensaje(
-      nuevoEstado
-        ? 'Huésped reactivado correctamente.'
-        : 'Huésped desactivado correctamente.'
-    )
+    if (cargaCorrecta) {
+      mostrarMensaje(
+        nuevoEstado
+          ? 'Huésped reactivado correctamente.'
+          : 'Huésped desactivado correctamente.'
+      )
+    }
   } catch (error) {
     console.error('Error al cambiar estado:', error)
 
     mostrarMensaje(
-      error.message || 'Ocurrió un error al actualizar el huésped.',
+      error.message || 'No fue posible actualizar el estado del huésped.',
       'error'
     )
   }
@@ -700,25 +799,95 @@ onMounted(cargarHuespedes)
   background: #e3e8eb;
 }
 
-.alert-message {
-  padding: 13px 16px;
-  border-radius: 9px;
-  margin-bottom: 20px;
+.toast-notification {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 3000;
+  width: min(410px, calc(100vw - 32px));
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 13px;
+  padding: 16px;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.16);
+  border: 1px solid #e8eeee;
+}
+
+.toast-notification.success {
+  border-left: 5px solid #16a34a;
+}
+
+.toast-notification.error {
+  border-left: 5px solid #dc2626;
+}
+
+.toast-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toast-notification.success .toast-icon {
+  color: #16a34a;
+}
+
+.toast-notification.error .toast-icon {
+  color: #dc2626;
+}
+
+.toast-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.toast-content strong {
+  color: #172b35;
+  font-size: 14px;
+}
+
+.toast-content span {
+  color: #596970;
   font-size: 13px;
-  font-weight: 600;
+  line-height: 1.45;
 }
 
-.alert-message.success {
-  background: #e9f8ef;
-  color: #167341;
+.toast-close {
+  border: none;
+  background: transparent;
+  color: #829097;
+  font-size: 23px;
+  cursor: pointer;
+  padding: 2px 5px;
+  align-self: flex-start;
 }
 
-.alert-message.error {
-  background: #fff0ed;
-  color: #b84235;
+.toast-close:hover {
+  color: #172b35;
+}
+
+.toast-enter-active,
+.toast-leave-active {
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.toast-enter-from,
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(25px);
+}
+
+@media (max-width: 600px) {
+  .toast-notification {
+    top: 12px;
+    right: 12px;
+    width: calc(100vw - 24px);
+  }
 }
 
 .stats-grid {
@@ -1016,6 +1185,8 @@ td small {
   justify-content: space-between;
   margin-bottom: 24px;
 }
+
+
 
 .modal-header h2 {
   font-family: 'Playfair Display', serif;

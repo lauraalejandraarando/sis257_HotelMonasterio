@@ -19,50 +19,78 @@ import {
 
 import { useHotelStore } from '../stores/hotelStore'
 
-const API = 'http://localhost:3000'
+const API = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 const hotelStore = useHotelStore()
 
-// MODIFICADO POR BRAYAN: Tipos predeterminados con imágenes ilustrativas.
+// MODIFICADO POR BRAYAN: Tipos predeterminados con imÃ¡genes ilustrativas.
 const tiposPredeterminidos = [
   {
     nombre: 'Simple',
     capacidad: 1,
     imagen: 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=800&q=85',
-    descripcion: 'Habitación cómoda para una persona.'
+    descripcion: 'HabitaciÃ³n cÃ³moda para una persona.'
   },
   {
     nombre: 'Doble',
     capacidad: 2,
     imagen: 'https://images.unsplash.com/photo-1616594039964-ae9021a400a0?auto=format&fit=crop&w=800&q=85',
-    descripcion: 'Habitación con dos camas individuales.'
+    descripcion: 'HabitaciÃ³n con dos camas individuales.'
   },
   {
     nombre: 'Triple',
     capacidad: 3,
     imagen: 'https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=800&q=85',
-    descripcion: 'Habitación amplia para tres huéspedes.'
+    descripcion: 'HabitaciÃ³n amplia para tres huÃ©spedes.'
   },
   {
     nombre: 'Matrimonial',
     capacidad: 2,
     imagen: 'https://images.unsplash.com/photo-1566665797739-1674de7a421a?auto=format&fit=crop&w=800&q=85',
-    descripcion: 'Habitación con cama matrimonial.'
+    descripcion: 'HabitaciÃ³n con cama matrimonial.'
   },
   {
     nombre: 'Suite',
     capacidad: 2,
     imagen: 'https://images.unsplash.com/photo-1578683010236-d716f9a3f461?auto=format&fit=crop&w=800&q=85',
-    descripcion: 'Habitación superior con mayor comodidad.'
+    descripcion: 'HabitaciÃ³n superior con mayor comodidad.'
+  }
+  ,
+  {
+    nombre: 'Presidencial',
+    capacidad: 2,
+    imagen: 'https://images.unsplash.com/photo-1600210492486-724fe5c67fb0?auto=format&fit=crop&w=800&q=85',
+    descripcion: 'HabitaciÃ³n de lujo con espacios exclusivos.'
+  },
+  {
+    nombre: 'Familiar',
+    capacidad: 4,
+    imagen: 'https://images.unsplash.com/photo-1616486338812-3dadae4b4ace?auto=format&fit=crop&w=800&q=85',
+    descripcion: 'HabitaciÃ³n amplia para familias.'
+  },
+  {
+    nombre: 'Ejecutiva',
+    capacidad: 2,
+    imagen: 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?auto=format&fit=crop&w=800&q=85',
+    descripcion: 'HabitaciÃ³n cÃ³moda para viajes de trabajo.'
+  },
+  {
+    nombre: 'Junior Suite',
+    capacidad: 2,
+    imagen: 'https://images.unsplash.com/photo-1600607687939-ce8a6c25118c?auto=format&fit=crop&w=800&q=85',
+    descripcion: 'HabitaciÃ³n con zona de descanso.'
   }
 ]
 
 const tipos = ref([])
+const habitaciones = ref([])
+const pisos = [1, 2, 3, 4]
+const errorHabitaciones = ref('')
 const cargando = ref(false)
 const guardando = ref(false)
 const modalAbierto = ref(false)
 const editando = ref(false)
 const busqueda = ref('')
-const filtroEstado = ref('todos')
+const filtroEstado = ref('activos')
 const mensaje = ref('')
 const error = ref('')
 const tipoId = ref(null)
@@ -78,6 +106,18 @@ const formularioInicial = () => ({
 
 const formulario = ref(formularioInicial())
 
+// MODIFICADO POR BRAYAN: Orden fijo de tipos para el registro por piso.
+const ordenTipos = [
+  'simple',
+  'doble',
+  'triple',
+  'matrimonial',
+  'suite',
+  'presidencial',
+  'familiar',
+  'ejecutiva',
+  'junior suite'
+]
 const tiposFiltrados = computed(() => {
   const texto = busqueda.value.toLowerCase().trim()
 
@@ -93,6 +133,12 @@ const tiposFiltrados = computed(() => {
       (filtroEstado.value === 'inactivos' && !tipo.activo)
 
     return coincideTexto && coincideEstado
+  }).sort((a, b) => {
+    const nombreA = String(a.nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+    const nombreB = String(b.nombre || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()
+    const posicionA = ordenTipos.indexOf(nombreA)
+    const posicionB = ordenTipos.indexOf(nombreB)
+    return (posicionA < 0 ? 999 : posicionA) - (posicionB < 0 ? 999 : posicionB)
   })
 })
 
@@ -100,7 +146,26 @@ const totalTipos = computed(() => tipos.value.length)
 const tiposActivos = computed(() => tipos.value.filter(t => t.activo).length)
 const tiposInactivos = computed(() => tipos.value.filter(t => !t.activo).length)
 
-// MODIFICADO POR BRAYAN: Identificar la fotografía según el nombre del tipo.
+// MODIFICADO POR BRAYAN: Distribuir habitaciones por tipo y piso.
+function habitacionesDelTipoPorPiso(tipo, piso) {
+  return habitaciones.value
+    .filter(habitacion => {
+      const idTipo =
+        habitacion.tipoHabitacion?.id ??
+        habitacion.tipoHabitacionId
+
+      return Number(idTipo) === Number(tipo.id) &&
+        Number(habitacion.piso) === Number(piso) &&
+        String(habitacion.estado || '').trim().toLowerCase() !== 'inactiva'
+    })
+    .sort((a, b) =>
+      String(a.numero).localeCompare(String(b.numero), undefined, {
+        numeric: true
+      })
+    )
+}
+
+// MODIFICADO POR BRAYAN: Identificar la fotografÃ­a segÃºn el nombre del tipo.
 function imagenTipo(nombre) {
   const encontrado = tiposPredeterminidos.find(
     t => t.nombre.toLowerCase() === String(nombre || '').toLowerCase()
@@ -109,13 +174,41 @@ function imagenTipo(nombre) {
   return encontrado?.imagen || tiposPredeterminidos[0].imagen
 }
 
-// MODIFICADO POR BRAYAN: Seleccionar tipo y completar capacidad automáticamente.
+// MODIFICADO POR BRAYAN: Seleccionar tipo y completar capacidad automÃ¡ticamente.
 function seleccionarTipo(tipo) {
-  formulario.value.nombre = tipo.nombre
-  formulario.value.capacidad = tipo.capacidad
-  formulario.value.descripcion = tipo.descripcion
-}
+  const existente = tipos.value.find(
+    t => String(t.nombre || '').trim().toLowerCase() === tipo.nombre.toLowerCase()
+  )
 
+  limpiarMensajes()
+
+  if (existente) {
+    editando.value = true
+    tipoId.value = existente.id
+
+    formulario.value = {
+      nombre: existente.nombre || '',
+      capacidad: Number(existente.capacidad || 1),
+      tipoBano: existente.tipoBano || 'privado',
+      precioNoche: Number(existente.precioNoche || 0),
+      descripcion: existente.descripcion || '',
+      activo: Boolean(existente.activo)
+    }
+
+    mensaje.value = 'Este tipo ya existe. Puedes editar sus datos.'
+    return
+  }
+
+  editando.value = false
+  tipoId.value = null
+
+  formulario.value = {
+    ...formularioInicial(),
+    nombre: tipo.nombre,
+    capacidad: tipo.capacidad,
+    descripcion: tipo.descripcion
+  }
+}
 function limpiarMensajes() {
   mensaje.value = ''
   error.value = ''
@@ -149,7 +242,7 @@ async function solicitud(url, opciones = {}) {
       ? datos.message.join(', ')
       : datos?.message || datos?.error
 
-    throw new Error(detalle || 'Ocurrió un error en la solicitud.')
+    throw new Error(detalle || 'OcurriÃ³ un error en la solicitud.')
   }
 
   return datos
@@ -162,9 +255,22 @@ async function cargarTipos() {
   try {
     const datos = await solicitud('/tipos-habitacion')
     tipos.value = Array.isArray(datos) ? datos : []
+
+    try {
+      const listaHabitaciones = await solicitud('/habitaciones')
+      habitaciones.value = Array.isArray(listaHabitaciones)
+        ? listaHabitaciones
+        : []
+      errorHabitaciones.value = ''
+    } catch (errorConsulta) {
+      habitaciones.value = []
+      errorHabitaciones.value =
+        errorConsulta.message || 'No se pudieron consultar las habitaciones.'
+      console.error('Error al cargar habitaciones:', errorConsulta)
+    }
   } catch (e) {
-    console.error('Error al cargar tipos de habitación:', e)
-    error.value = e.message || 'No se pudieron cargar los tipos de habitación.'
+    console.error('Error al cargar tipos de habitaciÃ³n:', e)
+    error.value = e.message || 'No se pudieron cargar los tipos de habitaciÃ³n.'
   } finally {
     cargando.value = false
   }
@@ -206,12 +312,12 @@ async function guardarTipo() {
   limpiarMensajes()
 
   if (!formulario.value.nombre.trim()) {
-    error.value = 'Debes seleccionar un tipo de habitación.'
+    error.value = 'Debes seleccionar un tipo de habitaciÃ³n.'
     return
   }
 
   if (Number(formulario.value.capacidad) < 1) {
-    error.value = 'La capacidad debe ser como mínimo 1 huésped.'
+    error.value = 'La capacidad debe ser como mÃ­nimo 1 huÃ©sped.'
     return
   }
 
@@ -250,11 +356,11 @@ async function guardarTipo() {
     await cargarTipos()
 
     mensaje.value = estabaEditando
-      ? 'Tipo de habitación actualizado correctamente.'
-      : 'Tipo de habitación registrado correctamente.'
+      ? 'Tipo de habitaciÃ³n actualizado correctamente.'
+      : 'Tipo de habitaciÃ³n registrado correctamente.'
   } catch (e) {
-    console.error('Error al guardar tipo de habitación:', e)
-    error.value = e.message || 'No se pudo guardar el tipo de habitación.'
+    console.error('Error al guardar tipo de habitaciÃ³n:', e)
+    error.value = e.message || 'No se pudo guardar el tipo de habitaciÃ³n.'
   } finally {
     guardando.value = false
   }
@@ -267,7 +373,7 @@ async function cambiarEstado(tipo) {
   const accion = activar ? 'activar' : 'desactivar'
 
   const confirmar = window.confirm(
-    `¿Deseas ${accion} el tipo de habitación "${tipo.nombre}"?`
+    `Â¿Deseas ${accion} el tipo de habitaciÃ³n "${tipo.nombre}"?`
   )
 
   if (!confirmar) return
@@ -287,8 +393,8 @@ async function cambiarEstado(tipo) {
     await cargarTipos()
 
     mensaje.value = activar
-      ? 'Tipo de habitación activado correctamente.'
-      : 'Tipo de habitación desactivado correctamente.'
+      ? 'Tipo de habitaciÃ³n activado correctamente.'
+      : 'Tipo de habitaciÃ³n desactivado correctamente.'
   } catch (e) {
     console.error('Error al cambiar estado:', e)
     error.value = e.message || 'No se pudo cambiar el estado del tipo.'
@@ -314,9 +420,9 @@ onMounted(cargarTipos)
       </div>
 
       <div class="heading-text">
-        <span class="eyebrow">HOTEL MONASTERIO · SUCRE</span>
-        <h1>Tipos de habitación</h1>
-        <p>Administración de categorías, capacidades y tarifas.</p>
+        <span class="eyebrow">HOTEL MONASTERIO Â· SUCRE</span>
+        <h1>Tipos de habitaciÃ³n</h1>
+        <p>AdministraciÃ³n de categorÃ­as, capacidades y tarifas.</p>
       </div>
 
       <button class="btn-primary" @click="abrirNuevo">
@@ -377,8 +483,8 @@ onMounted(cargarTipos)
 
       <div class="table-heading">
         <div>
-          <h2>Listado de tipos de habitación</h2>
-          <p>Consulta, registra y administra las categorías del hotel.</p>
+          <h2>Listado de tipos de habitaciÃ³n</h2>
+          <p>Consulta, registra y administra las categorÃ­as del hotel.</p>
         </div>
 
         <button
@@ -397,7 +503,7 @@ onMounted(cargarTipos)
           <input
             v-model="busqueda"
             type="text"
-            placeholder="Buscar por nombre, capacidad o baño..."
+            placeholder="Buscar por nombre, capacidad o baÃ±o..."
           />
         </div>
 
@@ -410,13 +516,13 @@ onMounted(cargarTipos)
 
       <div v-if="cargando" class="empty-state">
         <RefreshCw :size="28" class="girando" />
-        <p>Cargando tipos de habitación...</p>
+        <p>Cargando tipos de habitaciÃ³n...</p>
       </div>
 
       <div v-else-if="tiposFiltrados.length === 0" class="empty-state">
         <BedDouble :size="34" />
         <h3>No hay tipos para mostrar</h3>
-        <p>Registra un tipo o modifica los filtros de búsqueda.</p>
+        <p>Registra un tipo o modifica los filtros de bÃºsqueda.</p>
         <button class="btn-primary small" @click="abrirNuevo">
           <Plus :size="16" />
           Registrar tipo
@@ -429,10 +535,11 @@ onMounted(cargarTipos)
             <tr>
               <th>IMAGEN</th>
               <th>NOMBRE</th>
+              <th>HABITACIONES POR PISO</th>
               <th>CAPACIDAD</th>
-              <th>TIPO DE BAÑO</th>
+              <th>TIPO DE BAÃ‘O</th>
               <th>PRECIO / NOCHE</th>
-              <th>DESCRIPCIÓN</th>
+              <th>DESCRIPCIÃ“N</th>
               <th>ESTADO</th>
               <th>ACCIONES</th>
             </tr>
@@ -452,11 +559,47 @@ onMounted(cargarTipos)
                 <strong class="type-name">{{ tipo.nombre }}</strong>
               </td>
 
+              <td class="distribution-cell">
+                <div v-if="errorHabitaciones" class="distribution-error">
+                  No se pudo consultar
+                </div>
+
+                <div v-else class="floor-distribution">
+                  <div
+                    v-for="piso in pisos"
+                    :key="piso"
+                    class="floor-group"
+                  >
+                    <span class="floor-label">Piso {{ piso }}</span>
+
+                    <div class="room-list">
+                      <span
+                        v-for="habitacion in habitacionesDelTipoPorPiso(tipo, piso)"
+                        :key="habitacion.id"
+                        class="room-chip"
+                        :class="'estado-' + String(habitacion.estado || '').toLowerCase()"
+                        :title="'HabitaciÃ³n ' + habitacion.numero + ' - ' + habitacion.estado"
+                      >
+                        <strong>{{ habitacion.numero }}</strong>
+                        <small>{{ habitacion.estado || 'Sin estado' }}</small>
+                      </span>
+
+                      <span
+                        v-if="habitacionesDelTipoPorPiso(tipo, piso).length === 0"
+                        class="room-empty"
+                      >
+                        â€”
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </td>
+
               <td>
                 <span class="capacity">
                   <Users :size="15" />
                   {{ tipo.capacidad }}
-                  {{ tipo.capacidad === 1 ? 'huésped' : 'huéspedes' }}
+                  {{ tipo.capacidad === 1 ? 'huÃ©sped' : 'huÃ©spedes' }}
                 </span>
               </td>
 
@@ -473,7 +616,7 @@ onMounted(cargarTipos)
               </td>
 
               <td class="description">
-                {{ tipo.descripcion || 'Sin descripción' }}
+                {{ tipo.descripcion || 'Sin descripciÃ³n' }}
               </td>
 
               <td>
@@ -508,7 +651,7 @@ onMounted(cargarTipos)
       </div>
 
       <div class="table-footer">
-        Mostrando {{ tiposFiltrados.length }} de {{ totalTipos }} tipos de habitación
+        Mostrando {{ tiposFiltrados.length }} de {{ totalTipos }} tipos de habitaciÃ³n
       </div>
     </section>
 
@@ -518,11 +661,11 @@ onMounted(cargarTipos)
         <div class="modal-header">
           <div>
             <span class="eyebrow">HOTEL MONASTERIO</span>
-            <h2>{{ editando ? 'Editar tipo de habitación' : 'Registrar tipo de habitación' }}</h2>
+            <h2>{{ editando ? 'Editar tipo de habitaciÃ³n' : 'Registrar tipo de habitaciÃ³n' }}</h2>
             <p>
               {{ editando
-                ? 'Modifica las características y tarifas del tipo.'
-                : 'Selecciona una categoría para comenzar.' }}
+                ? 'Modifica las caracterÃ­sticas y tarifas del tipo.'
+                : 'Selecciona una categorÃ­a para comenzar.' }}
             </p>
           </div>
 
@@ -538,9 +681,9 @@ onMounted(cargarTipos)
 
         <form @submit.prevent="guardarTipo">
 
-          <!-- MODIFICADO POR BRAYAN: Nombre personalizado y sugerencias opcionales. -->
+          <!-- MODIFICADO POR BRAYAN: Registro de categorÃ­as nuevas sin sugerencias duplicadas. -->
           <div class="form-field full">
-            <label for="nombreTipo">Nombre del tipo de habitación *</label>
+            <label for="nombreTipo">Nombre del tipo de habitaciÃ³n *</label>
 
             <input
               id="nombreTipo"
@@ -553,9 +696,10 @@ onMounted(cargarTipos)
             />
 
             <small class="selection-help">
-              Escribe un nombre personalizado o selecciona una sugerencia.
+              Escribe el nombre de una categorÃ­a que todavÃ­a no estÃ© registrada.
             </small>
 
+            <!-- MODIFICADO POR BRAYAN: GalerÃ­a visual de tipos de habitaciÃ³n. -->
             <div class="room-options">
               <button
                 v-for="opcion in tiposPredeterminidos"
@@ -563,7 +707,6 @@ onMounted(cargarTipos)
                 type="button"
                 class="room-option"
                 :class="{ selected: formulario.nombre === opcion.nombre }"
-                :aria-pressed="formulario.nombre === opcion.nombre"
                 @click="seleccionarTipo(opcion)"
               >
                 <img :src="opcion.imagen" :alt="opcion.nombre" />
@@ -572,22 +715,16 @@ onMounted(cargarTipos)
                   <strong>{{ opcion.nombre }}</strong>
                   <small>
                     {{ opcion.capacidad }}
-                    {{ opcion.capacidad === 1 ? 'huésped' : 'huéspedes' }}
+                    {{ opcion.capacidad === 1 ? 'huÃ©sped' : 'huÃ©spedes' }}
                   </small>
                 </span>
-
-                <CheckCircle2
-                  v-if="formulario.nombre === opcion.nombre"
-                  class="selected-check"
-                  :size="21"
-                />
               </button>
             </div>
           </div>
           <div class="form-grid">
 
             <div class="form-field">
-              <label>Capacidad de huéspedes *</label>
+              <label>Capacidad de huÃ©spedes *</label>
               <input
                 v-model.number="formulario.capacidad"
                 type="number"
@@ -598,7 +735,7 @@ onMounted(cargarTipos)
             </div>
 
             <div class="form-field">
-              <label>Tipo de baño *</label>
+              <label>Tipo de baÃ±o *</label>
               <select v-model="formulario.tipoBano" required>
                 <option value="privado">Privado</option>
                 <option value="compartido">Compartido</option>
@@ -617,11 +754,11 @@ onMounted(cargarTipos)
             </div>
 
             <div class="form-field full">
-              <label>Descripción</label>
+              <label>DescripciÃ³n</label>
               <textarea
                 v-model="formulario.descripcion"
                 rows="3"
-                placeholder="Describe las características de este tipo de habitación..."
+                placeholder="Describe las caracterÃ­sticas de este tipo de habitaciÃ³n..."
               ></textarea>
             </div>
 
@@ -960,7 +1097,7 @@ tbody tr:hover {
   font-size: 12px;
 }
 
-/* MODIFICADO POR BRAYAN: Fotografías en el listado. */
+/* MODIFICADO POR BRAYAN: FotografÃ­as en el listado. */
 .table-room-image {
   width: 76px;
   height: 53px;
@@ -1184,7 +1321,7 @@ tbody tr:hover {
   color: #263B32;
 }
 
-/* MODIFICADO POR BRAYAN: Tarjetas visuales de selección. */
+/* MODIFICADO POR BRAYAN: Tarjetas visuales de selecciÃ³n. */
 .room-options {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -1344,4 +1481,87 @@ tbody tr:hover {
     width: 100%;
   }
 }
+/* MODIFICADO POR BRAYAN: DistribuciÃ³n de habitaciones por piso. */
+.distribution-cell {
+  min-width: 270px;
+  white-space: normal;
+}
+
+.floor-distribution {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.floor-group {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.floor-label {
+  min-width: 48px;
+  padding-top: 4px;
+  color: #718078;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.room-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+
+.room-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 43px;
+  padding: 4px 6px;
+  border-radius: 6px;
+  background: #edf1f0;
+  color: #405249;
+  font-size: 10px;
+}
+
+.room-chip small {
+  font-size: 8px;
+  text-transform: capitalize;
+}
+
+.room-chip.estado-disponible {
+  background: #e3f5e9;
+  color: #16834c;
+}
+
+.room-chip.estado-ocupada {
+  background: #fde8e7;
+  color: #b42318;
+}
+
+.room-chip.estado-reservada {
+  background: #fff1d6;
+  color: #956c2f;
+}
+
+.room-chip.estado-inactiva {
+  background: #eeeeee;
+  color: #626262;
+}
+
+.room-empty {
+  color: #a0aaa4;
+  font-size: 12px;
+}
+
+.distribution-error {
+  color: #b42318;
+  font-size: 10px;
+}
+
+/* FIN MODIFICADO POR BRAYAN */
+
 </style>
+

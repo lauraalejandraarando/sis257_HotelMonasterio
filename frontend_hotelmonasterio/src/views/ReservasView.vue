@@ -14,12 +14,25 @@
       </button>
     </header>
 
-    <div v-if="mensaje.texto" class="rv-message" :class="mensaje.tipo">
-      {{ mensaje.texto }}
-      <button @click="mensaje.texto = ''">×</button>
-    </div>
-
-    <section class="rv-stats">
+    <Transition name="rv-toast">
+      <div
+        v-if="mensaje.texto"
+        class="rv-toast"
+        :class="mensaje.tipo"
+        role="alert"
+        aria-live="assertive"
+      >
+        <span class="rv-toast-icon">
+          {{ mensaje.tipo === 'success' ? '✓' : '!' }}
+        </span>
+        <div class="rv-toast-content">
+          <strong>{{ mensaje.tipo === 'success' ? '¡Operación exitosa!' : 'No se pudo completar' }}</strong>
+          <span>{{ mensaje.texto }}</span>
+        </div>
+        <button type="button" aria-label="Cerrar notificación" @click="mensaje.texto = ''">×</button>
+      </div>
+    </Transition>
+<section class="rv-stats">
       <article class="rv-stat">
         <div class="rv-stat-icon"><CalendarDays /></div>
         <div>
@@ -107,10 +120,19 @@
                 <small>hasta {{ fechaCorta(reserva.fechaSalida) }}</small>
               </td>
               <td>
-                <span class="rv-room-count">
+                <div class="rv-room-count">
                   <BedDouble :size="15" />
-                  {{ reserva.detalles?.length || 0 }}
-                </span>
+                  {{ reserva.detalles?.length || 0 }} habitación(es)
+                </div>
+
+                <small
+                  v-for="detalle in reserva.detalles || []"
+                  :key="detalle.id"
+                  class="rv-room-list-item"
+                >
+                  Hab. {{ detalle.habitacion?.numero || 'S/N' }}
+                  — {{ detalle.habitacion?.tipoHabitacion?.nombre || 'Sin tipo' }}
+                </small>
               </td>
               <td class="rv-money">{{ moneda(calcularTotal(reserva)) }}</td>
               <td>
@@ -167,22 +189,151 @@
         </div>
 
         <form @submit.prevent="guardarReserva">
-          <div class="rv-form-section">
-            <h3><Users :size="17" /> Datos del huésped</h3>
+                    <div class="rv-form-section">
+            <h3><Users :size="17" /> Datos del huesped</h3>
+
             <div class="rv-field">
-              <label>Huésped *</label>
+              <label>Buscar y seleccionar huesped *</label>
+              <input
+                v-model="busquedaHuesped"
+                type="search"
+                placeholder="Buscar por nombre, apellido o documento..."
+                autocomplete="off"
+              />
               <select v-model="form.huespedId" required>
-                <option value="" disabled>Selecciona un huésped</option>
-                <option v-for="h in huespedesActivos" :key="h.id" :value="String(h.id)">
-                  {{ nombreHuesped(h) }} — {{ h.numeroDocumento }}
+                <option value="" disabled>Selecciona un huesped</option>
+                <option
+                  v-for="h in huespedesFiltrados"
+                  :key="h.id"
+                  :value="String(h.id)"
+                >
+                  {{ nombreHuesped(h) }} - {{ h.numeroDocumento }}
                 </option>
               </select>
               <small v-if="huespedesActivos.length === 0">
-                No hay huéspedes activos. Registra uno desde el módulo Huéspedes.
+                Todavia no hay huespedes activos.
+              </small>
+              <small v-else-if="huespedesFiltrados.length === 0">
+                No se encontraron huespedes con esa busqueda.
               </small>
             </div>
-          </div>
 
+            <button
+              type="button"
+              class="rv-small-primary"
+              @click="mostrarNuevoHuesped = !mostrarNuevoHuesped; errorNuevoHuesped = ''"
+            >
+              <Plus :size="15" />
+              {{ mostrarNuevoHuesped ? 'Cancelar registro' : 'Registrar nuevo huesped' }}
+            </button>
+
+            <div v-if="mostrarNuevoHuesped" class="rv-quick-guest">
+              <h4>Registro rapido de huesped</h4>
+
+              <div class="rv-form-grid">
+                <div class="rv-field">
+                  <label>Nombres *</label>
+                  <input
+                    v-model.trim="nuevoHuesped.nombres"
+                    maxlength="100"
+                    placeholder="Nombres"
+                  />
+                </div>
+
+                <div class="rv-field">
+                  <label>Apellidos *</label>
+                  <input
+                    v-model.trim="nuevoHuesped.apellidos"
+                    maxlength="100"
+                    placeholder="Apellidos"
+                  />
+                </div>
+
+                <div class="rv-field">
+                  <label>Tipo de documento *</label>
+                  <select v-model="nuevoHuesped.tipoDocumento">
+                    <option value="" disabled>Selecciona un documento</option>
+                    <option value="CI">Cedula de identidad (CI)</option>
+                    <option value="Pasaporte">Pasaporte</option>
+                    <option value="Otro">Otro</option>
+                  </select>
+                </div>
+
+                <div class="rv-field">
+                  <label>Numero de documento *</label>
+                  <input
+                    v-model.trim="nuevoHuesped.numeroDocumento"
+                    maxlength="30"
+                    placeholder="Numero de documento"
+                  />
+                </div>
+
+                <div class="rv-field">
+                  <label>Nacionalidad *</label>
+                  <select v-model="nuevoHuesped.nacionalidad">
+                    <option value="" disabled>Selecciona una nacionalidad</option>
+                    <option value="Boliviana">Boliviana</option>
+                    <option value="Argentina">Argentina</option>
+                    <option value="Brasileña">Brasileña</option>
+                    <option value="Chilena">Chilena</option>
+                    <option value="Peruana">Peruana</option>
+                    <option value="Paraguaya">Paraguaya</option>
+                    <option value="Uruguaya">Uruguaya</option>
+                    <option value="Colombiana">Colombiana</option>
+                    <option value="Venezolana">Venezolana</option>
+                    <option value="Ecuatoriana">Ecuatoriana</option>
+                    <option value="Mexicana">Mexicana</option>
+                    <option value="Estadounidense">Estadounidense</option>
+                    <option value="Española">Española</option>
+                    <option value="Francesa">Francesa</option>
+                    <option value="Alemana">Alemana</option>
+                    <option value="Italiana">Italiana</option>
+                    <option value="Otra">Otra</option>
+                  </select>
+                </div>
+
+                <div class="rv-field">
+                  <label>Telefono</label>
+                  <input
+                    v-model.trim="nuevoHuesped.telefono"
+                    maxlength="30"
+                    placeholder="Numero de contacto"
+                  />
+                </div>
+
+                <div class="rv-field">
+                  <label>Correo electronico</label>
+                  <input
+                    v-model.trim="nuevoHuesped.correo"
+                    type="email"
+                    maxlength="120"
+                    placeholder="ejemplo@correo.com"
+                  />
+                </div>
+
+                <div class="rv-field">
+                  <label>Direccion</label>
+                  <input
+                    v-model.trim="nuevoHuesped.direccion"
+                    placeholder="Direccion del huesped"
+                  />
+                </div>
+              </div>
+
+              <p v-if="errorNuevoHuesped" class="rv-guest-error">
+                {{ errorNuevoHuesped }}
+              </p>
+
+              <button
+                type="button"
+                class="rv-small-primary"
+                :disabled="guardandoHuespedReserva"
+                @click="registrarHuespedEnReserva"
+              >
+                {{ guardandoHuespedReserva ? 'Registrando...' : 'Guardar y seleccionar huesped' }}
+              </button>
+            </div>
+          </div>
           <div class="rv-form-section">
             <h3><CalendarDays :size="17" /> Fechas y ocupación</h3>
             <div class="rv-form-grid">
@@ -216,12 +367,12 @@
             </div>
           </div>
 
-          <!-- Modificado por Brayan: galería visual de habitaciones -->
+          <!-- Modificado por Brayan: galerÃ­a visual de habitaciones -->
           <div class="rv-form-section">
             <h3><BedDouble :size="17" /> Selección de habitaciones</h3>
             <p class="rv-help">
               Explora las habitaciones y selecciona una o varias para las fechas solicitadas.
-              Las fotografías son ilustrativas.
+              Las fotografÃ­as son ilustrativas.
             </p>
 
             <div v-if="habitacionesDisponibles.length === 0" class="rv-inline-empty">
@@ -418,7 +569,7 @@
             <div v-if="estadoCuenta" class="rv-account">
               <div><span>Total de la reserva</span><strong>{{ moneda(estadoCuenta.totalReserva) }}</strong></div>
               <div><span>Total pagado</span><strong class="rv-green">{{ moneda(estadoCuenta.totalPagado) }}</strong></div>
-              <div><span>Mínimo para confirmar (50 %)</span><strong>{{ moneda(estadoCuenta.minimoParaConfirmar) }}</strong></div>
+              <div><span>MÃ­nimo para confirmar (50 %)</span><strong>{{ moneda(estadoCuenta.minimoParaConfirmar) }}</strong></div>
               <div><span>Saldo pendiente</span><strong>{{ moneda(estadoCuenta.saldoPendiente) }}</strong></div>
               <div><span>Penalización</span><strong>{{ moneda(estadoCuenta.penalizacion) }}</strong></div>
               <div><span>Reembolsado</span><strong>{{ moneda(estadoCuenta.totalReembolsado) }}</strong></div>
@@ -458,7 +609,7 @@
             </div>
 
             <div v-if="pagos.length === 0" class="rv-inline-empty">
-              Todavía no hay pagos registrados.
+              TodavÃ­a no hay pagos registrados.
             </div>
             <div v-else class="rv-payments">
               <div v-for="pago in pagos" :key="pago.id">
@@ -513,7 +664,7 @@
               :max="estadoCuenta?.saldoPendiente"
               required
             />
-            <small>Mínimo para confirmar: {{ moneda(estadoCuenta?.minimoParaConfirmar) }}</small>
+            <small>MÃ­nimo para confirmar: {{ moneda(estadoCuenta?.minimoParaConfirmar) }}</small>
           </div>
 
           <div class="rv-field">
@@ -580,7 +731,7 @@ import {
 } from 'lucide-vue-next'
 import { useHotelStore } from '../stores/hotelStore'
 
-const API = 'http://localhost:3000'
+const API = import.meta.env.VITE_API_URL || 'http://localhost:3000'
 const hotelStore = useHotelStore()
 
 const reservas = ref([])
@@ -604,6 +755,23 @@ const modoEdicion = ref(false)
 
 const reservaSeleccionada = ref(null)
 const mensaje = ref({ texto: '', tipo: 'success' })
+ // MODIFICADO POR BRAYAN: registro de huesped desde reservas.
+const mostrarNuevoHuesped = ref(false)
+const guardandoHuespedReserva = ref(false)
+const errorNuevoHuesped = ref('')
+
+const formularioHuespedInicial = () => ({
+  nombres: '',
+  apellidos: '',
+  tipoDocumento: '',
+  numeroDocumento: '',
+  nacionalidad: '',
+  telefono: '',
+  correo: '',
+  direccion: ''
+})
+
+const nuevoHuesped = ref(formularioHuespedInicial())
 
 // Modificado por Brayan: fecha local para evitar desfases por UTC.
 const fechaHoy = (() => {
@@ -666,15 +834,31 @@ function imagenHabitacion(habitacion) {
   return imagenHabitacionFallback
 }
 
-// Modificado por Brayan: imagen alternativa si falla la fotografía externa.
+// Modificado por Brayan: imagen alternativa si falla la fotografÃ­a externa.
 function imagenError(evento) {
   evento.target.onerror = null
   evento.target.src = imagenHabitacionFallback
 }
 
+const busquedaHuesped = ref('')
+
 const huespedesActivos = computed(() =>
   huespedes.value.filter(h => h.estado === true)
 )
+
+// MODIFICADO POR BRAYAN: buscar huespedes por nombre, apellido o documento.
+const huespedesFiltrados = computed(() => {
+  const texto = busquedaHuesped.value.toLowerCase().trim()
+
+  if (!texto) return huespedesActivos.value
+
+  return huespedesActivos.value.filter(h => {
+    const nombre = nombreHuesped(h).toLowerCase()
+    const documento = String(h.numeroDocumento || '').toLowerCase()
+
+    return nombre.includes(texto) || documento.includes(texto)
+  })
+})
 
 const habitacionesDisponibles = computed(() => {
   const idsActuales = modoEdicion.value
@@ -717,6 +901,8 @@ const reservasFiltradas = computed(() => {
   const texto = busqueda.value.toLowerCase().trim()
 
   return reservas.value.filter(r => {
+    // MODIFICADO POR BRAYAN: ocultar reservas canceladas del listado activo
+    if (r.estado === 'cancelada') return false
     const nombre = nombreHuesped(r.huesped).toLowerCase()
     const documento = String(r.huesped?.numeroDocumento || '').toLowerCase()
 
@@ -732,12 +918,19 @@ const reservasFiltradas = computed(() => {
   })
 })
 
+let temporizadorMensaje = null
+
 function mostrarMensaje(texto, tipo = 'success') {
   mensaje.value = { texto, tipo }
 
-  window.setTimeout(() => {
-    if (mensaje.value.texto === texto) mensaje.value.texto = ''
-  }, 5000)
+  if (temporizadorMensaje) {
+    clearTimeout(temporizadorMensaje)
+  }
+
+  temporizadorMensaje = window.setTimeout(() => {
+    mensaje.value.texto = ''
+    temporizadorMensaje = null
+  }, 10000)
 }
 
 async function peticion(url, opciones = {}) {
@@ -760,11 +953,28 @@ async function peticion(url, opciones = {}) {
   }
 
   if (!respuesta.ok) {
-    const error = Array.isArray(datos?.message)
-      ? datos.message.join(', ')
-      : datos?.message || datos?.error || 'Ocurrió un error en el servidor.'
+    const mensaje = datos?.message ?? datos?.error
 
-    throw new Error(error)
+    const mensajes = Array.isArray(mensaje)
+      ? mensaje
+      : [mensaje]
+
+    const mensajeFinal = mensajes
+      .filter(item => typeof item === 'string' && item.trim())
+      .join('. ')
+
+    const mensajesEstado = {
+      400: 'Los datos enviados no son válidos. Revisa la información.',
+      401: 'Tu sesión ha expirado. Inicia sesión nuevamente.',
+      403: 'No tienes permiso para realizar esta acción.',
+      404: 'No se encontró el registro solicitado.',
+      409: 'Existe un conflicto. Verifica la disponibilidad de las habitaciones.',
+      500: 'Ocurrió un error interno. Intenta nuevamente.'
+    }
+
+    throw new Error(
+      mensajeFinal || mensajesEstado[respuesta.status] || 'No se pudo completar la operación.'
+    )
   }
 
   return datos
@@ -911,6 +1121,95 @@ function cerrarFormulario() {
   form.value = formularioInicial()
 }
 
+// MODIFICADO POR BRAYAN: registrar huesped sin salir de la reserva.
+async function registrarHuespedEnReserva() {
+  if (guardandoHuespedReserva.value) return
+
+  const datos = {
+    nombres: nuevoHuesped.value.nombres.trim(),
+    apellidos: nuevoHuesped.value.apellidos.trim(),
+    tipoDocumento: nuevoHuesped.value.tipoDocumento,
+    numeroDocumento: nuevoHuesped.value.numeroDocumento.trim(),
+    nacionalidad: nuevoHuesped.value.nacionalidad
+  }
+
+  if (
+    !datos.nombres ||
+    !datos.apellidos ||
+    !datos.tipoDocumento ||
+    !datos.numeroDocumento ||
+    !datos.nacionalidad
+  ) {
+    errorNuevoHuesped.value = 'Completa todos los campos obligatorios.'
+    return
+  }
+
+  const documentoNormalizado = datos.numeroDocumento.toLowerCase()
+
+  const duplicado = huespedes.value.some(h =>
+    String(h.numeroDocumento || '').trim().toLowerCase() === documentoNormalizado
+  )
+
+  if (duplicado) {
+    errorNuevoHuesped.value = 'Ya existe un huesped con ese numero de documento.'
+    return
+  }
+
+  if (
+    nuevoHuesped.value.correo.trim() &&
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nuevoHuesped.value.correo.trim())
+  ) {
+    errorNuevoHuesped.value = 'Ingresa un correo electronico valido.'
+    return
+  }
+
+  if (nuevoHuesped.value.telefono.trim()) {
+    datos.telefono = nuevoHuesped.value.telefono.trim()
+  }
+
+  if (nuevoHuesped.value.correo.trim()) {
+    datos.correo = nuevoHuesped.value.correo.trim()
+  }
+
+  if (nuevoHuesped.value.direccion.trim()) {
+    datos.direccion = nuevoHuesped.value.direccion.trim()
+  }
+
+  guardandoHuespedReserva.value = true
+  errorNuevoHuesped.value = ''
+
+  try {
+    const respuesta = await peticion('/huespedes', {
+      method: 'POST',
+      body: JSON.stringify(datos)
+    })
+
+    const listaActualizada = await peticion('/huespedes')
+    huespedes.value = Array.isArray(listaActualizada)
+      ? listaActualizada
+      : []
+
+    const huespedRegistrado = huespedes.value.find(h =>
+      String(h.numeroDocumento || '').trim().toLowerCase() === documentoNormalizado
+    )
+
+    const idHuesped = huespedRegistrado?.id || respuesta?.id
+
+    if (!idHuesped) {
+      throw new Error('El huesped fue registrado, pero no se pudo identificar para seleccionarlo. Recarga los datos.')
+    }
+
+    form.value.huespedId = String(idHuesped)
+    nuevoHuesped.value = formularioHuespedInicial()
+    mostrarNuevoHuesped.value = false
+
+    mostrarMensaje('Huesped registrado y seleccionado en la reserva.')
+  } catch (error) {
+    errorNuevoHuesped.value = error.message || 'No fue posible registrar el huesped.'
+  } finally {
+    guardandoHuespedReserva.value = false
+  }
+}
 async function guardarReserva() {
   if (!form.value.huespedId) {
     mostrarMensaje('Selecciona un huésped.', 'error')
@@ -938,7 +1237,7 @@ async function guardarReserva() {
   }
 
   if (Number(form.value.cantidadHuespedes) < 1) {
-    mostrarMensaje('La cantidad de huéspedes debe ser como mínimo uno.', 'error')
+    mostrarMensaje('La cantidad de huéspedes debe ser como mÃ­nimo uno.', 'error')
     return
   }
 
@@ -973,7 +1272,7 @@ async function guardarReserva() {
       })
 
       mostrarMensaje(
-        'Reserva registrada correctamente. Recuerda que está pendiente hasta alcanzar el anticipo mínimo.'
+        'Reserva registrada correctamente. Recuerda que está pendiente hasta alcanzar el anticipo mÃ­nimo.'
       )
     }
 
@@ -1421,26 +1720,73 @@ onMounted(cargarDatos)
 
 .rv-empty strong { color: #42525d; }
 
-.rv-message {
-  padding: 12px 15px;
-  border-radius: 8px;
-  font-size: 12px;
+.rv-toast {
+  position: fixed;
+  top: 24px;
+  right: 24px;
+  z-index: 3000;
+  width: min(410px, calc(100vw - 32px));
   display: flex;
-  justify-content: space-between;
   align-items: center;
+  gap: 13px;
+  padding: 16px;
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.18);
+  border: 1px solid #e8eeee;
 }
 
-.rv-message.success { background: #e6f7ed; color: #176c3e; }
-.rv-message.error { background: #fdebea; color: #a8322d; }
+.rv-toast.success { border-left: 5px solid #16a34a; }
+.rv-toast.error { border-left: 5px solid #dc2626; }
 
-.rv-message button {
+.rv-toast.success .rv-toast-icon { color: #16a34a; }
+.rv-toast.error .rv-toast-icon { color: #dc2626; }
+
+.rv-toast-icon {
+  flex-shrink: 0;
+  font-size: 25px;
+  font-weight: bold;
+}
+
+.rv-toast-content {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.rv-toast-content strong { color: #172b35; font-size: 14px; }
+.rv-toast-content span { color: #596970; font-size: 13px; line-height: 1.45; }
+
+.rv-toast button {
   border: 0;
   background: transparent;
-  font-size: 20px;
+  color: #829097;
+  font-size: 23px;
   cursor: pointer;
-  color: inherit;
+  padding: 2px 5px;
+  align-self: flex-start;
 }
 
+.rv-toast-enter-active,
+.rv-toast-leave-active {
+  transition: opacity 0.35s ease, transform 0.35s ease;
+}
+
+.rv-toast-enter-from,
+.rv-toast-leave-to {
+  opacity: 0;
+  transform: translateX(25px);
+}
+
+@media (max-width: 600px) {
+  .rv-toast {
+    top: 12px;
+    right: 12px;
+    width: calc(100vw - 24px);
+  }
+}
 .rv-overlay {
   position: fixed;
   inset: 0;
@@ -1533,8 +1879,29 @@ onMounted(cargarDatos)
 .rv-field textarea { resize: vertical; }
 
 .rv-help { margin: -5px 0 12px; }
+/* MODIFICADO POR BRAYAN: estilos del registro rapido de huesped. */
+.rv-quick-guest {
+  margin-top: 15px;
+  padding: 16px;
+  border: 1px solid #dce8e1;
+  border-radius: 10px;
+  background: #f8fbf9;
+}
 
-/* Modificado por Brayan: galería visual de habitaciones */
+.rv-quick-guest h4 {
+  margin: 0 0 14px;
+  color: #102c3c;
+  font-size: 13px;
+}
+
+.rv-guest-error {
+  margin: 5px 0 12px;
+  color: #c62828;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Modificado por Brayan: galerÃ­a visual de habitaciones */
 
 .rv-room-options {
   display: grid;

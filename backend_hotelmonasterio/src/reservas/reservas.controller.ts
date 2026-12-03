@@ -1,4 +1,4 @@
-﻿import {
+import {
   Controller,
   Get,
   Post,
@@ -14,6 +14,7 @@ import {
   ApiOperation,
   ApiResponse,
   ApiParam,
+  ApiBearerAuth,
 } from '@nestjs/swagger';
 
 import { ReservasService } from './reservas.service';
@@ -21,6 +22,7 @@ import { CrearReservaDto } from './crear-reserva.dto';
 import { ActualizarReservaDto } from './actualizar-reserva.dto';
 
 @ApiTags('Reservas')
+@ApiBearerAuth()
 @Controller('reservas')
 export class ReservasController {
   constructor(

@@ -77,7 +77,11 @@ import { SesionUsuario } from './entities/sesion-usuario.entity';
         RegistroAuditoria,
         SesionUsuario,
       ],
-      synchronize: true,
+      // MODIFICADO POR BRAYAN: SSL configurable para PostgreSQL en Railway.
+      ssl: process.env.DB_SSL === 'true'
+        ? { rejectUnauthorized: false }
+        : false,
+      synchronize: false,
     }),
 
     HabitacionesModule,

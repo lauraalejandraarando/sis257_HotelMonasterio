@@ -29,13 +29,14 @@ export class CrearPagoDto {
   monto: number;
 
   @ApiProperty({
-    example: 'efectivo',
+    example: 'qr',
     description: 'Método utilizado para realizar el pago',
-    enum: ['efectivo', 'transferencia', 'tarjeta'],
+    enum: ['efectivo', 'transferencia', 'tarjeta', 'qr'],
   })
   @IsString()
   @IsNotEmpty()
-  @IsIn(['efectivo', 'transferencia', 'tarjeta'])
+  // MODIFICADO POR BRAYAN: se incorpora el método de pago QR.
+  @IsIn(['efectivo', 'transferencia', 'tarjeta', 'qr'])
   metodoPago: string;
 
   @ApiPropertyOptional({
@@ -49,7 +50,7 @@ export class CrearPagoDto {
   tipoPago?: string;
 
   @ApiPropertyOptional({
-    example: 'TRF-2026-001',
+    example: 'QR-2026-001',
     description: 'Número de referencia de la transacción',
   })
   @IsOptional()
