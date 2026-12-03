@@ -1,4 +1,4 @@
-﻿
+
 import {
   Injectable,
   NotFoundException,
@@ -71,16 +71,39 @@ export class ReservasService {
     return reserva;
   }
 
+  // MODIFICADO POR BRAYAN: validar fechas reales del calendario.
+  private fechaValida(fecha: string): boolean {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(fecha)) {
+      return false;
+    }
+
+    const [anio, mes, dia] = fecha.split('-').map(Number);
+    const fechaComprobada = new Date(Date.UTC(anio, mes - 1, dia));
+
+    return (
+      fechaComprobada.getUTCFullYear() === anio &&
+      fechaComprobada.getUTCMonth() === mes - 1 &&
+      fechaComprobada.getUTCDate() === dia
+    );
+  }
   // Crear una reserva con varias habitaciones
   async crear(dto: CrearReservaDto): Promise<Reserva> {
-    const formatoFecha = /^\d{4}-\d{2}-\d{2}$/;
-
     if (
-      !formatoFecha.test(dto.fechaEntrada) ||
-      !formatoFecha.test(dto.fechaSalida)
+      !this.fechaValida(dto.fechaEntrada) ||
+      !this.fechaValida(dto.fechaSalida)
     ) {
       throw new BadRequestException(
-        'Las fechas deben tener el formato YYYY-MM-DD',
+        'Las fechas deben ser válidas y tener el formato YYYY-MM-DD',
+      );
+    }
+
+    const ahora = new Date();
+    const hoy =
+      `${ahora.getFullYear()}-${String(ahora.getMonth() + 1).padStart(2, '0')}-${String(ahora.getDate()).padStart(2, '0')}`;
+
+    if (dto.fechaEntrada < hoy) {
+      throw new BadRequestException(
+        'La fecha de entrada no puede ser anterior a hoy',
       );
     }
 
@@ -236,7 +259,7 @@ export class ReservasService {
     id: number,
     dto: ActualizarReservaDto,
   ): Promise<Reserva> {
-    const formatoFecha = /^\d{4}-\d{2}-\d{2}$/;
+
 
     // Procesar las cancelaciones mediante el mÃ³dulo de pagos
     if (dto.estado === 'cancelada') {
@@ -301,11 +324,11 @@ export class ReservasService {
         dto.fechaSalida ?? reserva.fechaSalida;
 
       if (
-        !formatoFecha.test(fechaEntrada) ||
-        !formatoFecha.test(fechaSalida)
+        !this.fechaValida(fechaEntrada) ||
+        !this.fechaValida(fechaSalida)
       ) {
         throw new BadRequestException(
-          'Las fechas deben tener el formato YYYY-MM-DD',
+          'Las fechas deben ser válidas y tener el formato YYYY-MM-DD',
         );
       }
 
